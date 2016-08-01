@@ -29,8 +29,9 @@ The first attempt of implementing SDF atoms tupled consumption rates next to eac
 
 Following the examples set by the timed atoms, to form an atom pattern for a 3-input `comb` one would write
 
-    comb3 f (c1, c2, c3) p s1 s2 s3 
-      = cat p $ (f :: [a] -> [b] -> [c]) -$- (c1, s1) -*- (c2, s2) -*- (c3, s3)
+    comb3 (c1, c2, c3) p f s1 s2 s3 
+      = cat p $ f -$- (c1, s1) -*- (c2, s2) -*- (c3, s3)
+      :: (Int, Int, Int) -> Int -> ([a] -> [b] -> [c]) -> S a -> S b -> S c
 
 As you can see, we _need_ to introduce a `cat` atom operator having the signature `cat :: Int -> S [d] -> S d` which both checks if the production rate is respected and concatenates all the lists into a stream of tokens.
 
@@ -42,4 +43,29 @@ As you can see, we _need_ to introduce a `cat` atom operator having the signatur
 |      | * cannot create patterns more complex than `comb` due to the fact that each intermediate signal _must_ be tupled with a parameter (rate) and checked at the output |
 
 Conclusion: this format implies too many "practical workarounds" which do not only distance the framework from the formalism proposed, but would make everything ugly and unmanageable. 
+
+### Alternative 2
+
+This format adds a feature to the previous description which diminishes the need for a "post-action" atom. But before we introduce it, I would like to try to understand _what_ a vector/list is, and _why_ we use such a container to express function arguments. 
+
+The definition of untimed MoCs in a tagged signal model specifies that the order of the tags is partial, this means that `exists t1, t2 . t1 <= t2 || t2 <= t1`. So basically we use a list of tokens (since the tags are implicit) to specify which tokens have the same tag. This can easily be made explicit already from the signal formation, meaning that we could express untimed signals as `S [a]`, and justify the format with the above semantic.
+
+We could redefine `(-$-)` as:
+
+    (-$-) :: ([a] -> b) -> (Int, S [a]) -> S b
+
+Thus the pattern for a 3-input `comb` becomes:
+
+    comb3 (c1, c2, c3) p f s1 s2 s3 
+      = check p $ f -$- (c1, s1) -*- (c2, s2) -*- (c3, s3)
+      :: (Int, Int, Int) -> Int -> ([a] -> [b] -> [c]) -> S [a] -> S [b] -> S [c]
+
+Now `cat` is replaced with `checks` which is clearly a utility. It does not concatenate the result, but it checks if the production rate is OK. It is still ugly, but at least it is a step forward...
+
+|      |      |
+| ---- | ---- |
+| Pros | * format justified by the untimed MoC semantics (partition = same tag) |
+|      | * the "post-action" atom becomes a "post-checking" utility | 
+| Cons | * still ugly |
+|      | * still cannot create complex patterns due to the mandatory tupling of signals with parameters |
 
