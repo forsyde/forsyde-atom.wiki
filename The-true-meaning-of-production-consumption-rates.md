@@ -60,7 +60,7 @@ Thus the pattern for a 3-input `comb` becomes:
       = check p $ f -$- (c1, s1) -*- (c2, s2) -*- (c3, s3)
       :: (Int, Int, Int) -> Int -> ([a] -> [b] -> [c]) -> S [a] -> S [b] -> S [c]
 
-Now `cat` is replaced with `checks` which is clearly a utility. It does not concatenate the result, but it checks if the production rate is OK. It is still ugly, but at least it is a step forward...
+Now `cat` is replaced with `check` which is clearly a utility. It does not concatenate the result, but it checks if the production rate is OK. 
 
 |      |      |
 | ---- | ---- |
@@ -68,4 +68,31 @@ Now `cat` is replaced with `checks` which is clearly a utility. It does not conc
 |      | * the "post-action" atom becomes a "post-checking" utility | 
 | Cons | * still ugly |
 |      | * still cannot create complex patterns due to the mandatory tupling of signals with parameters |
+
+### Alternative 3
+
+This format uses type-level parameters to specify production/consumption rates and it has been favoured until now. The idea is to replace lists (which are structures of unknown length) with fixed-size vectors, basically inferring a-priori knowledge of production/consumption rates directly from the functions (left side of the atom operands), rather than tupling parameters to signals.
+
+Again, the definition of `(-$-)` becomes:
+
+   (-$-) :: (Nat s) => (FSVec s a -> b) -> S a -> S b
+
+And the pattern for a 2-input `comb`:
+
+    comb2 f s1 s2 
+      = cat $ f -$- s1 -*- s2
+      :: (Nat s1, Nat s2, Nat p) => (FSVec s1 a -> FSVec s2 b -> FSVec s3 c -> FSVec p d) 
+                                    -> S a -> S b -> S c -> S d
+
+We still have a `cat` atom which concatenates the result signal, but this time it does not check for the correct production rate, since this is done by the type-checker.
+
+|      |      |
+| ---- | ---- |
+| Pros | * got rid of the tupling problem. Complex patterns are possible |
+| Cons | * still have the `cat` atom |
+|      | * pretty difficult to pull this through implementing all MoCs as type classes using type families. Doable, but the atom signature becomes complicated |
+|      | * only relevant for the SDF MoC. Other MoCs (e.g. CSDF) would be impossible to implement in the current conditions and with the current language limitations |
+
+The last counter-argument is pretty strong not to continue developing into this direction...
+
 
