@@ -117,5 +117,55 @@ As you can see, we sacrifice simple pattern instantiation for ugly signature.
 | Cons | * a HELL to pull this through implementing all MoCs as type classes using type families |
 |      | * still... only relevant for the SDF MoC. Actually it is too specific to SDF |
 
-Although this format is absolutely perfect for SDF, it is too specific, rendering all the implementation effort in vain, since our target is to find the _most general_ for the atoms could take to cover _all_ MoCs.
+Although this format is absolutely perfect for SDF, it is too specific, rendering all implementation effort in vain, since our target is to find the _most general_ for the atoms could take to cover _all_ MoCs.
 
+### Alternative 5
+
+Since alternative 4 showed us the beauty of passing all parameters through the function argument (left side of the atom operator). At least it opened a clear development direction: in order to maintain atom patterns as they currently are, we need to adopt this approach. 
+
+Another very important observation is that vectors are _just practical choices to represent simultaneous actions on multiple tokens_, and we should not be so orthodox about using them. Another way to represent multiple tokens would be... multiple arguments. 
+
+So the question is: would it be possible to represent the pattern implemented using alternative 1:
+
+    p f s1 s2 = cat 1 $ f -$- (3, s1) -*- (2, s2) :: ([a] -> [b] -> [c]) -> S a -> S b -> S c
+
+as
+
+    p f s1 s2 = f -$- s1 -*- s2 :: (a -> a -> a -> b -> b -> c) -> S a -> S b -> S c
+
+A first rough set of tests in this direction seem to be positive. For simplicity, we consider `S a` as being `[a]` in the following testbench:
+
+    apply f (x:xs) = (f x, xs)
+    apply _ []     = error "TODO!"
+
+    eat (f,x:xs) = (f x, xs)
+    eat (_,[])   = error "TODO!"
+
+    consume1 f = apply f
+    consume2 f = eat . apply f
+    consume3 f = eat . eat . apply f
+    {- and so on... -}
+
+    comb f xs = [fst r] ++ (comb f (snd r))
+      where r = f xs
+
+As you can see `comb` is absolutely unaware of the number of parameters passed to its function, this factor being controlled by how many times we apply the function `eat`. So if we were to input in an interpreter:
+
+    λ> comb (consume2 (+)) [1,2,3,4,5,6,7,8,9]
+
+we would (almost) get:
+
+    [3,7,11,15]
+
+(actually there is a `TODO!` error after the `15`, you can imagine why).
+
+Studying the type signature looks also promising:
+
+    λ> :t comb (consume2 (\a b c -> a + b + c))
+    comb (consume2 (\a b c -> a + b + c)) :: Num a => [a] -> [a -> a]
+    λ> :t comb (consume3 (\a b c -> a + b + c))
+    comb (consume3 (\a b c -> a + b + c)) :: Num a => [a] -> [a]
+    λ> :t \f -> comb (consume3 f)
+    \f -> comb (consume3 f) :: (a1 -> a1 -> a1 -> a) -> [a1] -> [a]
+
+More tests need to be done, and at this point it is questionable how versatile this method is when considering MoCs with dynamic rates (e.g. CSDF)
