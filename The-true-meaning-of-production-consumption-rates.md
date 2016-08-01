@@ -75,14 +75,14 @@ This format uses type-level parameters to specify production/consumption rates a
 
 Again, the definition of `(-$-)` becomes:
 
-   (-$-) :: (Nat s) => (FSVec s a -> b) -> S a -> S b
+    (-$-) :: (Nat s) => (FSVec s a -> b) -> S a -> S b
 
 And the pattern for a 2-input `comb`:
 
     comb2 f s1 s2 
       = cat $ f -$- s1 -*- s2
-      :: (Nat s1, Nat s2, Nat p) => (FSVec s1 a -> FSVec s2 b -> FSVec s3 c -> FSVec p d) 
-                                    -> S a -> S b -> S c -> S d
+      :: (Nat s1, Nat s2, Nat p) => (FSVec s1 a -> FSVec s2 b -> FSVec p d) 
+                                    -> S a -> S b -> S d
 
 We still have a `cat` atom which concatenates the result signal, but this time it does not check for the correct production rate, since this is done by the type-checker.
 
@@ -95,4 +95,27 @@ We still have a `cat` atom which concatenates the result signal, but this time i
 
 The last counter-argument is pretty strong not to continue developing into this direction...
 
+
+### Alternative 4
+
+This format combines alternatives 2 and 3. It justifies partitioning the signals as tokens of fixed-size vectors why invoking the partial order of tags. So we would get the "perfect" form: 
+
+    (-$-) :: (Nat s1, Nat s2) => (FSVec s1 a -> b) -> S (FSVec s2 a) -> S b
+
+thus the 2-input `comb` looks very much like the beautiful timed one: 
+
+    comb2 f s1 s2 = f -$- s1 -*- s2
+      :: (Nat c1, Nat c2, Nat s1, Nat s2, Nat p) => (FSVec c1 a -> FSVec c2 b -> FSVec p d) 
+                                       -> S (FSVec s1 a) -> S (FSVec s2 b) -> S (FSVec p d)
+
+As you can see, we sacrifice simple pattern instantiation for ugly signature.
+
+|      |      |
+| ---- | ---- |
+| Pros | * perfect constructor patterns. Respects atom principles |
+|      | * no need for parasitic utilities |
+| Cons | * a HELL to pull this through implementing all MoCs as type classes using type families |
+|      | * still... only relevant for the SDF MoC. Actually it is too specific to SDF |
+
+Although this format is absolutely perfect for SDF, it is too specific, rendering all the implementation effort in vain, since our target is to find the _most general_ for the atoms could take to cover _all_ MoCs.
 
