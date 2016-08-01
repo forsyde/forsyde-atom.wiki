@@ -29,7 +29,8 @@ The first attempt of implementing SDF atoms tupled consumption rates next to eac
 
 Following the examples set by the timed atoms, to form an atom pattern for a 3-input `comb` one would write
 
-    comb3 f (c1, c2, c3) p s1, s2, s3 = cat p $ (f :: [a] -> [b] -> [c]) -$- (c1, s1) -*- (c2, s2) -*- (c3, s3)
+    comb3 f (c1, c2, c3) p s1 s2 s3 
+      = cat p $ (f :: [a] -> [b] -> [c]) -$- (c1, s1) -*- (c2, s2) -*- (c3, s3)
 
 As you can see, we _need_ to introduce a `cat` atom operator having the signature `cat :: Int -> S [d] -> S d` which both checks if the production rate is respected and concatenates all the lists into a stream of tokens.
 
