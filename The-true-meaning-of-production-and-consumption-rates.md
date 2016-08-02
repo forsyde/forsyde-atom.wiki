@@ -169,3 +169,66 @@ Studying the type signature looks also promising:
     \f -> comb (consume3 f) :: (a1 -> a1 -> a1 -> a) -> [a1] -> [a]
 
 More tests need to be done, and at this point it is questionable how versatile this method is when considering MoCs with dynamic rates (e.g. CSDF)
+
+### Alternative 6 
+
+Walking along the same lines as the previous alternative, we try something less "daring". While the previous tests offered a glimpse into a perfect form where the format of the passed function it totally decoupled from any practical workarounds such as lists/vectors (i.e. just tokens as arguments), it also raised questions regarding its flexibility in a strict-typed language such as Haskell. 
+
+"Less daring" implies that we still use lists as the basis for function computation (since lists have a fixed type, while their content is dynamic), while systematically wrapping any static parameter inside the passed function so that the atom above can access it and act accordingly. Thus
+
+    ([a] -> b)    =becomes=>    ([a] -> (b,Int))
+
+so that the synch atom has access both to the result of the function application, and the needed static parameter.
+
+As before, let's implement a simple testbench (again, representing `S a` as `[a]`):
+
+    wrap :: Int -> ([a] -> b) -> [a] -> (b, Int)
+    wrap c f x = (f x, c)
+
+    (-$-) :: ([a] -> (b, Int)) -> [a] -> [b]
+    (-$-) _ [] = []
+    (-$-) f s = let c   = snd $ f x'
+                    x'  = take c s
+                    xs' = drop c s
+                in [fst $ f x'] ++ f -$- xs'
+
+    (-*-) :: [([a] -> (b, Int))] -> [a] -> [b]
+    [] -*- _ = []
+    _ -*- [] = []
+    (-*-) (f:fs) s = let c   = snd $ f x'
+                         x'  = take c s
+                         xs' = drop c s
+                     in [fst $ f x'] ++ fs -*- xs'
+
+So far so good... testing:
+
+    λ> let test x = [head x]
+    λ> (\x -> wrap 4 test x) -$- [1,2,3,4,5,6,7,8]
+    [[1],[5]]
+    λ> let wrap2 (c1,c2) f = wrap c1 (\x -> wrap c2 (f x))
+    λ> :t wrap2 
+    wrap2 :: (Int, Int)
+          -> ([a] -> [a1] -> b) 
+          -> [a] -> ([a1] -> (b, Int), Int)
+    λ> let test2 x y = [head x + head y, last y - last x]
+    λ> (wrap2 (2,4) test2) -$- [1,2,3,4,5,6,7,8] -*- [1,2,3,4,5,6]
+    [[2,2],[8,2]]
+
+Seems to be right. Now trying to include the "post-checking" utility into the concoction:
+
+    check p x | length (fst x) /= p = error "Wrong production"
+              | otherwise           = x
+
+and testing:
+
+    λ> let wrapWithCheck2 (c1,c2) p f = wrap c1 (\x y -> check p (wrap c2 (test2 x) y))
+    λ> :t wrapWithCheck2 
+    wrap2 :: (Int, Int)
+          -> ([a] -> [a1] -> b) 
+          -> [a] -> ([a1] -> (b, Int), Int)
+    λ> (wrapWithCheck2 (2,4) 2 test2) -$- [1,2,3,4,5,6,7,8] -*- [1,2,3,4,5,6]
+    [[2,2],[8,2]]    
+    λ> (wrapWithCheck2 (2,4) 3 test2) -$- [1,2,3,4,5,6,7,8] -*- [1,2,3,4,5,6]
+    [*** Exception: Wrong production
+
+Perfect! So it _IS_ possible to wrap pretty much anything to the left side of the atom (static or dynamic). Of course, the format is less than pretty, and it is by far engineering, but at least we we can hide the gritty details underneath some friendly higher-order functions, and it proves the initial atom assumption: to change the execution and synchronization semantics of a system only the atoms need to change, the system graph (i.e. atom patterns) remains the same, regardless of the MoC.
