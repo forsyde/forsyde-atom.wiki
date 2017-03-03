@@ -1,0 +1,23 @@
+This log page documents the work done towards understanding the consequences of tags in a CT systems.
+
+# History & problem statement
+
+During the implementation of the FFT example (currently in the [skel-examples](/forsyde/forsyde-atom/tree/skel-examples) branch) that `CT.delay` does not behave as expected. Namely the `-&-` atom, instead of "phase-shifting" the signal, as it was expected to do, it merely displaced all tags in a signal. This way, a `CT.delay` instead of modeling the behavior of a capacitor for example in analog circuits, or a register in digital circuits, it merely models an "ON/OFF" switch, while the functions transported (`func :: Time -> a`) remain the same. 
+
+In the case of the FFT example, the delay chain did not grant the different samples of the signal at a different point in time, but rather the same sample value in all inputs. Thus the output for an FFT modeled with CT signals showed approx. `\_ -> 0` on all bins which, in hindsight, IS the proper behavior considering the inputs.
+
+As an immediate action, the definition of the `-&-` atom was changed from
+
+    (CT t _) -&- xs = (\(CT t1 v) -> CT (t1 + t) v) <$> xs
+
+to 
+
+     _       -&- NullS = NullS
+    (CT 0   _) -&- xs = xs
+    (CT phi _) -&- xs = shift <$> xs
+      where shift (CT t f) = let f' x = f (x-phi)
+                             in CT (t+phi) f'
+
+The new definition _alters_ the functions `f` in order to manifest the desired behavior (i.e. true phase-shifting of an analog signal). While functionally correct, as seen in the report for the FFT system, this comes with a high price in performance, as each delay increases the computation complexity with at least a quadratic factor (if not exponential if we consider the chaining effect), due to the fact that for each value evaluation, the new form of the function must be computed. 
+
+**Note**: based on my measurements, I (intuitively) think that lazy evaluation makes things worse than helping, since it seems that for each point in time we try to evaluate a signal to a value, the interpreter/compiler has to reduce the whole function graph which chains the effects of previous delays. 
