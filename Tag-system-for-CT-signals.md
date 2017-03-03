@@ -21,3 +21,11 @@ to
 The new definition _alters_ the functions `f` in order to manifest the desired behavior (i.e. true phase-shifting of an analog signal). While functionally correct, as seen in the report for the FFT system, this comes with a high price in performance, as each delay increases the computation complexity with at least a quadratic factor (if not exponential if we consider the chaining effect), due to the fact that for each value evaluation, the new form of the function must be computed. 
 
 **Note**: based on my measurements, I (intuitively) think that lazy evaluation makes things worse than helping, since it seems that for each point in time we try to evaluate a signal to a value, the interpreter/compiler has to reduce the whole function graph which chains the effects of previous delays. 
+
+# Solution formulation
+
+This problem raised [issue #26](/forsyde/forsyde-atom/issues/26), which is currently being treated. 
+
+A solution starts from the premise that signals "have always happended" and "will always happen", and it is a matter of "when we observe them" to capture them as tagged events.  This observation leads to interpret CT events as being functions of type `f(t_0 + deltaT)`, where `t_0` captures the time which is invariant (- to + infinity), whereas `deltaT` captures the "initial phase". 
+
+If we are able to capture the initial phase in the tag system, the representation will still be correct if not more representative for analog modeling, while the computation complexity will presumably increase with a linear factor (instead of exponential). On the other hand, this will affect how the events are being evaluated to values, so there might be unforeseeable complications. 
