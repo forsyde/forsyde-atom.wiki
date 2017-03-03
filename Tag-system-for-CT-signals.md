@@ -40,7 +40,7 @@ The phase is now part of the tag system. As before, `tag` captures the time inst
 
 We assume that initially all phases in a signal are set to 0, i.e. the signal has not been altered yet. The `-&-` atom simply becomes:
 
-    (CT d _ _) -&- xs = (\(CT t p v) -> CT (t + d) (p - d) v) <$> xs
+    (CT d _ _) -&- xs = fmap (\(CT t p v) -> CT (t + d) (p - d) v) xs
 
 whereas the evaluation of an event at time `t` is now performed with:
 
