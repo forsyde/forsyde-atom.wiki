@@ -28,4 +28,20 @@ This problem raised [issue #26](/forsyde/forsyde-atom/issues/26), which is curre
 
 A solution starts from the premise that signals "have always happended" and "will always happen", and it is a matter of "when we observe them" to capture them as tagged events.  This observation leads to interpret CT events as being functions of type `f(t_0 + deltaT)`, where `t_0` captures the time which is invariant (- to + infinity), whereas `deltaT` captures the "initial phase". 
 
-If we are able to capture the initial phase in the tag system, the representation will still be correct if not more representative for analog modeling, while the computation complexity will presumably increase with a linear factor (instead of exponential). On the other hand, this will affect how the events are being evaluated to values, so there might be unforeseeable complications. 
+If we are able to capture the initial phase in the tag system, the representation will still be correct if not more representative for analog modeling, while the computation complexity will presumably increase linearly (one extra operation per delay, and one extra operation per evaluation to value) instead of exponentially.
+
+# Solution implementation
+
+Following the lines of the previous section, here is how the new CT event is defined:
+
+    data CT a  = CT { tag :: Time, phase :: Time, func :: Time -> a }
+
+The phase is now part of the tag system. As before, `tag` captures the time instant when the event occurred (i.e. the function started being observed), whereas `phase` captures the relative delay. 
+
+We assume that initially all phases in a signal are set to 0, i.e. the signal has not been altered yet. The `-&-` atom simply becomes:
+
+    (CT d _ _) -&- xs = (\(CT t p v) -> CT (t + d) (p - d) v) <$> xs
+
+whereas the evaluation of an event at time `t` is now performed with:
+
+    eval t (CT _ p f) = f (t+p)
